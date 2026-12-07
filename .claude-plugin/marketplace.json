@@ -7,6 +7,11 @@
       "name": "agent-guard",
       "source": "./plugins/claude-guard",
       "description": "Block direct access to secrets and risky shell commands before execution"
+    },
+    {
+      "name": "cost-guard",
+      "source": "./plugins/cost-guard",
+      "description": "Per-session cost watchdog: interrupts runs that exceed a budget, burn rate or time limit"
     }
   ]
 }

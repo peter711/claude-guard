@@ -58,6 +58,61 @@ The hook covers `Bash`, `PowerShell`, `Read`, `Write`, `Edit`, `NotebookEdit`, `
 - Pattern matching may block harmless commands that mention `.env`.
 - For stronger guarantees, use [sandboxing](https://code.claude.com/docs/en/sandboxing), deny permissions, and keep secrets out of the agent's environment.
 
+## Cost guard (`cost-guard`)
+
+Opt-in per-session cost watchdog. It tracks estimated cost from the session and subagent transcripts, and interrupts the session when a limit is hit. No LLM is involved and nothing leaves your machine.
+
+```text
+/plugin install cost-guard@claude-guard-marketplace
+/cost-guard:enable --budget 15 --burn-rate 0.5 --window 5 --max-minutes 480
+/cost-guard:status
+/cost-guard:set-budget 25
+/cost-guard:reset
+/cost-guard:disable
+```
+
+- `set-budget` and `reset` clear a trip; `reset` also zeroes the cost baseline and restarts the clock. `disable` switches the watchdog off for the session.
+- Limits: total cost, burn rate over a rolling window (USD per minute), and wall-clock duration. The first trip is stored and persists until `set-budget`, `reset` or `disable`.
+- On a trip, `PostToolBatch`, `Stop` and `SubagentStop` return `continue: false` with the reason, cost and threshold, `UserPromptSubmit` blocks prompts (except `/cost-guard:*`), and `PreToolUse` denies tool calls (including subagents) as a backstop. Other sessions are unaffected; each session has its own state file.
+- Resuming a session keeps its accumulated cost. `--fork-session` and `/clear` create a new session id and a new budget.
+- The audit log (`audit.jsonl`) and state live in `${CLAUDE_PLUGIN_DATA}`. They never contain prompts or tool inputs.
+
+**Pricing.** `pricing.py` has built-in per-million-token rates from the Anthropic pricing page (5-minute cache-write rate, so 1-hour cache writes are slightly under-counted; Haiku 5.5 uses its long-prompt tier above 100k prompt tokens). Model-ID prefixes are not listed on that page and need confirming against real transcripts. Unknown models count as a monitoring failure, which interrupts by default. To add or override a model, put rates per million tokens, keyed by model-id prefix, in `${CLAUDE_PLUGIN_DATA}/config.json`:
+
+```json
+{
+  "costGuard": {
+    "enabled": false,
+    "maxCostUsd": 15,
+    "maxBurnRateUsdPerMinute": 0.5,
+    "burnRateWindowMinutes": 5,
+    "maxDurationMinutes": 480,
+    "includeSubagents": true,
+    "onMonitoringFailure": "interrupt",
+    "pricing": {
+      "<model-id-prefix>": { "input": 0, "output": 0, "cache_write": 0, "cache_read": 0 }
+    }
+  }
+}
+```
+
+Precedence: built-in defaults, then this file, then per-session overrides from the skills. `onMonitoringFailure` is `interrupt` (fail closed, default) or `allow`. Monitoring failures include a missing or unreadable transcript, an unknown model price, a corrupt state file and too many malformed transcript lines.
+
+**Limits of this approach**
+
+- Enforcement runs at hook points only. A single very long generation with no tool activity is not checked, in-flight requests can overshoot, and the time limit is not checked by an independent timer.
+- Transcript output tokens can be placeholders, so the estimate is a lower bound. For `claude -p` runs, also use the native `--max-budget-usd`.
+- The transcript format is internal and may change; parsing is isolated in `usage.py`.
+
+**Verified with Claude Code 2.1.337 in `-p` mode (2026-12-07):**
+
+1. `${CLAUDE_SESSION_ID}` is substituted in skill shell injection. `${CLAUDE_PLUGIN_DATA}` is not exported to the injected command, so the skills pass it as `--data-dir`. Skills also need `allowed-tools` for the injected command, or it fails with "requires approval".
+2. `continue: false` from `PostToolBatch` halts a `-p` run (`terminal_reason: hook_stopped`). A tripped session resumed with `--resume` blocks normal prompts without calling the API.
+3. Transcript shape and `<session>/subagents/agent-*.jsonl` match the parser. Estimated cost equalled the reported `total_cost_usd` exactly in two runs, one with a subagent. Model id `claude-haiku-5-5` matched the table. Claude Code uses 1-hour cache writes, which are priced at 2x input.
+4. `/cost-guard:*` prompts pass through the `UserPromptSubmit` block, and `set-budget` clears a trip so the session continues.
+
+**Still not verified:** interactive (non-`-p`) runs, other model-id prefixes in the pricing table, and how `stopReason` is displayed to the user.
+
 ## Development
 
 ```bash

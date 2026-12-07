@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+### Added
+
+- New `cost-guard` plugin (0.1.0): opt-in per-session cost watchdog with a maximum cost, rolling-window burn rate and maximum duration, enforced from hooks (`SessionStart`, `UserPromptSubmit`, `PostToolBatch`, `PreToolUse`, `Stop`, `SubagentStop`).
+- Skills `/cost-guard:enable`, `status`, `set-budget`, `reset` and `disable` (not model-invocable).
+- Cost is read from session and subagent transcripts, deduplicated by message id, with pricing overrides in the plugin's `config.json`, per-session state, an audit log without prompt or tool content, and an `onMonitoringFailure` policy (default `interrupt`).
+
+### Notes
+
+- The built-in pricing table comes from the Anthropic pricing page (2026-12-07). The page lists no API model IDs, so the prefixes follow Claude Code naming and need checking against real transcripts. Unknown models still hit the monitoring-failure policy; add `pricing` overrides for them.
+- Checked end to end in `-p` mode (see README). Interactive mode and non-Haiku model-id prefixes are still unchecked.
+
 ## [0.6.0] - 2026-11-05
 
 ### Added
