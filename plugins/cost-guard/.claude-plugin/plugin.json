@@ -1,0 +1,8 @@
+{
+  "name": "cost-guard",
+  "version": "0.1.0",
+  "description": "Per-session cost watchdog: budget, burn rate and duration limits enforced from hooks",
+  "author": { "name": "Peter711", "url": "https://github.com/peter711" },
+  "license": "MIT",
+  "keywords": ["cost", "budget", "hooks", "guardrails"]
+}

@@ -1,0 +1,5 @@
+{"type":"user","timestamp":"2026-01-01T00:00:00.000Z","message":{"role":"user","content":"fixture prompt"}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:00.000Z","message":{"id":"msg_1","model":"test-model-1","usage":{"input_tokens":100000,"output_tokens":50000,"cache_creation_input_tokens":10000,"cache_read_input_tokens":200000}}}
+{"type":"assistant","timestamp":"2026-01-01T00:00:01.000Z","message":{"id":"msg_1","model":"test-model-1","usage":{"input_tokens":100000,"output_tokens":80000,"cache_creation_input_tokens":10000,"cache_read_input_tokens":200000}}}
+{"type":"system","timestamp":"2026-01-01T00:00:30.000Z","subtype":"note"}
+{"type":"assistant","timestamp":"2026-01-01T00:01:00.000Z","message":{"id":"msg_2","model":"test-model-1","usage":{"input_tokens":100000,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}
